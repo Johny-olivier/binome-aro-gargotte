@@ -37,6 +37,7 @@ return [
     'app' => [
         'nom' => 'Gargotte',
         'devise' => '€',
+        'devise_code' => 'EUR',
         'debug' => false,
         'fuseau_horaire' => 'Indian/Antananarivo',
     ],
