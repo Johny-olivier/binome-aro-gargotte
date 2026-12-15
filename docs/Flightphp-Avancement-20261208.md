@@ -11,7 +11,7 @@
 | Membre 1 (user git) | Johny-olivier |
 | ETU 1 (numéro étudiant du membre 1) | ETU004282 |
 | Membre 2 (user git) | hectorfresh |
-| ETU 2 (numéro étudiant du membre 2) | ETU4275 |
+| ETU 2 (numéro étudiant du membre 2) | ETU004275 |
 | Contexte choisi (gargote, papeterie, autre) | gargote |
 | Nom du projet | binome-aro-gargotte |
 | Adresse du dépôt Git | https://github.com/Johny-olivier/binome-aro-gargotte.git |
