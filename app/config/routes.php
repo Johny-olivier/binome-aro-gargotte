@@ -128,13 +128,50 @@ $router->group('', function (Router $router) use ($app) {
 
 }, [SecurityHeadersMiddleware::class]);
 
-// Page introuvable et erreur serveur sans détail technique
+// Routes REST séparées des pages HTML.
+require __DIR__ . '/../api/routes.php';
+
+// Page introuvable : les URL d'API reçoivent toujours une réponse JSON.
 $app->map('notFound', function () {
+    $path = parse_url(Flight::request()->url, PHP_URL_PATH) ?: '/';
+    if (str_starts_with($path, '/api/v2')) {
+        \app\api\Reponse::erreurV2('NOT_FOUND', 'Route API introuvable.', [], 404);
+        return;
+    }
+    if (str_starts_with($path, '/api')) {
+        \app\api\Reponse::erreur('Route API introuvable.', 404);
+        return;
+    }
     render_error_page(404, 'errors/404', [], false);
+});
+
+// Une mauvaise méthode sur une route API renvoie aussi du JSON (405).
+$app->map('methodNotFound', function ($route) {
+    $path = parse_url(Flight::request()->url, PHP_URL_PATH) ?: '/';
+    if (str_starts_with($path, '/api')) {
+        Flight::response()->header('Allow', implode(', ', $route->methods));
+        if (str_starts_with($path, '/api/v2')) {
+            \app\api\Reponse::erreurV2('METHOD_NOT_ALLOWED', 'Méthode HTTP non autorisée.', [], 405);
+        } else {
+            \app\api\Reponse::erreur('Méthode HTTP non autorisée.', 405);
+        }
+        return;
+    }
+    Flight::response()->header('Allow', implode(', ', $route->methods));
+    Flight::halt(405, 'Method Not Allowed', false);
 });
 
 $app->map('error', function (Throwable $exception) {
     error_log('[Gargotte] ' . $exception->getMessage() . "\n" . $exception->getTraceAsString());
+    $path = parse_url(Flight::request()->url, PHP_URL_PATH) ?: '/';
+    if (str_starts_with($path, '/api/v2')) {
+        \app\api\Reponse::erreurV2('INTERNAL_ERROR', 'Une erreur interne est survenue.', [], 500);
+        return;
+    }
+    if (str_starts_with($path, '/api')) {
+        \app\api\Reponse::erreur('Une erreur interne est survenue.', 500);
+        return;
+    }
     try {
         render_error_page(500, 'errors/500', [], false);
     } catch (Throwable $fallback) {
