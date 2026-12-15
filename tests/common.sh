@@ -21,11 +21,14 @@ fail() {
 login_for_api() {
     echo "Connexion de test : $API_EMAIL"
 
+    # Chaque script doit commencer avec une nouvelle session.
+    rm -f "$COOKIE_JAR"
+
     curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
         "$BASE_URL/login" -o "$RUN_DIR/login.html"
 
     token=$(grep -o 'name="_token" value="[^"]*"' "$RUN_DIR/login.html" \
-        | head -n 1 | sed 's/.*value="//; s/"$//')
+        | head -n 1 | sed 's/.*value="//; s/"$//' || true)
 
     [ -n "$token" ] || fail "Jeton CSRF introuvable sur /login."
 
