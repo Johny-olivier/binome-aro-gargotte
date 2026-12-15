@@ -117,6 +117,101 @@ class OrderModel
     }
 
     /**
+     * Valide les données d'une commande. Utilisé par les formulaires web et l'API.
+     * Retourne les erreurs et les quantités regroupées par identifiant de produit.
+     */
+    public function validateOrderInput(int $customerId, $rawLines): array
+    {
+        $errors = [];
+        $quantities = [];
+
+        $customer = $this->db->prepare(
+            'SELECT COUNT(*) FROM customers WHERE id = ? AND deleted_at IS NULL'
+        );
+        $customer->execute([$customerId]);
+        if ($customerId <= 0 || (int) $customer->fetchColumn() === 0) {
+            $errors['customer_id'] = 'Choisissez un client actif.';
+        }
+
+        if (!is_array($rawLines) || $rawLines === []) {
+            $errors['lines'] = 'Ajoutez au moins une ligne de commande.';
+            return ['errors' => $errors, 'quantities' => $quantities];
+        }
+
+        if (count($rawLines) > 30) {
+            $errors['lines'] = 'Une commande ne peut pas dépasser 30 lignes.';
+        }
+
+        $productIds = [];
+        foreach ($rawLines as $line) {
+            if (!is_array($line)) {
+                continue;
+            }
+            $productId = filter_var($line['product_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($productId !== false && $productId > 0) {
+                $productIds[] = $productId;
+            }
+        }
+
+        $available = [];
+        if ($productIds !== []) {
+            $placeholders = implode(', ', array_fill(0, count($productIds), '?'));
+            $stmt = $this->db->prepare(
+                'SELECT p.id FROM products p
+                 JOIN categories c ON c.id = p.category_id
+                 WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
+                   AND p.id IN (' . $placeholders . ')'
+            );
+            $stmt->execute($productIds);
+            foreach ($stmt->fetchAll() as $product) {
+                $available[(int) $product['id']] = true;
+            }
+        }
+
+        foreach ($rawLines as $index => $line) {
+            if (!is_array($line)) {
+                $errors['lines.' . $index] = 'Ligne de commande invalide.';
+                continue;
+            }
+
+            $productId = filter_var($line['product_id'] ?? null, FILTER_VALIDATE_INT);
+            $productId = $productId === false ? 0 : (int) $productId;
+            $quantity = trim((string) ($line['quantity'] ?? ''));
+
+            // Une ligne complètement vide du formulaire web est ignorée.
+            if ($productId <= 0 && $quantity === '') {
+                continue;
+            }
+
+            if ($productId <= 0) {
+                $errors['lines.' . $index] = 'Choisissez un produit pour cette ligne.';
+                continue;
+            }
+
+            if (!isset($available[$productId])) {
+                $errors['lines.' . $index] = 'Ce produit n’est plus disponible.';
+                continue;
+            }
+
+            if (!preg_match('/^\d+$/', $quantity) || (int) $quantity < 1 || (int) $quantity > 99) {
+                $errors['lines.' . $index] = 'Indiquez une quantité entre 1 et 99.';
+                continue;
+            }
+
+            $quantities[$productId] = ($quantities[$productId] ?? 0) + (int) $quantity;
+            if ($quantities[$productId] > 99) {
+                $errors['lines.' . $index] = 'La quantité totale d’un même produit ne peut pas dépasser 99.';
+            }
+        }
+
+        if ($quantities === [] && !isset($errors['lines'])) {
+            $errors['lines'] = 'Ajoutez au moins une ligne de commande.';
+        }
+
+        return ['errors' => $errors, 'quantities' => $quantities];
+    }
+
+    /**
      * Crée une commande brouillon. Les prix sont relus en base, jamais envoyés par le client.
      *
      * @param array<int,int> $quantities product_id => quantity
@@ -221,6 +316,16 @@ class OrderModel
             $this->db->rollBack();
             throw $exception;
         }
+    }
+
+    /** Supprime uniquement une commande encore au statut brouillon. */
+    public function deleteDraft(int $orderId): bool
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM orders WHERE id = ? AND status = 'draft'"
+        );
+        $stmt->execute([$orderId]);
+        return $stmt->rowCount() > 0;
     }
 
     public function getHistory(int $orderId): array
