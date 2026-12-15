@@ -299,63 +299,15 @@ class OrderController
         $customerId = post_int('customer_id');
         $rawLines = $_POST['lines'] ?? [];
         $values = ['customer_id' => (string) $customerId, 'lines' => []];
-        $errors = [];
-        $quantities = [];
 
-        $customerModel = new CustomerModel(Flight::db());
-        if ($customerId <= 0) {
-            $errors['customer_id'] = 'Choisissez un client.';
-        } elseif ($customerModel->getById($customerId) === null) {
-            $errors['customer_id'] = 'Ce client n’existe plus.';
-        }
-
-        $productModel = new ProductModel(Flight::db());
-        $available = [];
-        foreach ($productModel->allActive() as $product) {
-            $available[(int) $product['id']] = true;
-        }
-
-        if (!is_array($rawLines) || $rawLines === []) {
-            $errors['lines'] = 'Ajoutez au moins une ligne de commande.';
-        } else {
-            if (count($rawLines) > 30) {
-                $errors['lines'] = 'Une commande ne peut pas dépasser 30 lignes.';
-            }
-            foreach ($rawLines as $index => $line) {
-                if (!is_array($line)) {
-                    continue;
+        if (is_array($rawLines)) {
+            foreach ($rawLines as $line) {
+                if (is_array($line)) {
+                    $values['lines'][] = [
+                        'product_id' => (string) ($line['product_id'] ?? ''),
+                        'quantity' => trim((string) ($line['quantity'] ?? '')),
+                    ];
                 }
-                $productId = (int) ($line['product_id'] ?? 0);
-                $quantityRaw = trim((string) ($line['quantity'] ?? ''));
-                $values['lines'][] = [
-                    'product_id' => (string) ($line['product_id'] ?? ''),
-                    'quantity' => $quantityRaw,
-                ];
-
-                if ($productId <= 0 && $quantityRaw === '') {
-                    continue;
-                }
-                if ($productId <= 0) {
-                    $errors['lines.' . $index] = 'Choisissez un produit pour cette ligne.';
-                    continue;
-                }
-                if (!isset($available[$productId])) {
-                    $errors['lines.' . $index] = 'Ce produit n’est plus disponible.';
-                    continue;
-                }
-                if (!preg_match('/^\d+$/', $quantityRaw) || (int) $quantityRaw < 1 || (int) $quantityRaw > 99) {
-                    $errors['lines.' . $index] = 'Indiquez une quantité entre 1 et 99.';
-                    continue;
-                }
-
-                $quantities[$productId] = ($quantities[$productId] ?? 0) + (int) $quantityRaw;
-                if ($quantities[$productId] > 99) {
-                    $errors['lines.' . $index] = 'La quantité totale d’un même produit ne peut pas dépasser 99.';
-                }
-            }
-
-            if ($quantities === [] && !isset($errors['lines'])) {
-                $errors['lines'] = 'Ajoutez au moins une ligne de commande.';
             }
         }
 
@@ -363,10 +315,13 @@ class OrderController
             $values['lines'][] = ['product_id' => '', 'quantity' => '1'];
         }
 
+        $model = new OrderModel(Flight::db());
+        $validation = $model->validateOrderInput($customerId, $rawLines);
+
         return [
             'values' => $values,
-            'quantities' => $quantities,
-            'errors' => $errors,
+            'quantities' => $validation['quantities'],
+            'errors' => $validation['errors'],
         ];
     }
 
