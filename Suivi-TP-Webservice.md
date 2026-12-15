@@ -21,7 +21,7 @@
 | 6 | Pourquoi versionner (exercice) | Fait | — | présent fichier |
 | 7 | Version 2 | Fait | — | `3edcf1d` |
 | 8 | Dépréciation de la v1 | Fait | — | `d34ebe6` |
-| 9 | Documentation | Fait | — | voir commit final du TP |
+| 9 | Documentation | Fait | — | `2eee4f2` |
 | 10 | Facultatif | À faire | — | — |
 
 **Adaptation au projet :** le sujet illustre la ressource `commandes`, mais Gargotte utilise la table `orders` et les classes `OrderModel`. Les routes livrées sont donc `/api/v1/orders` et `/api/v2/orders`. Le même modèle est appelé par les pages HTML et les deux versions de l'API.
