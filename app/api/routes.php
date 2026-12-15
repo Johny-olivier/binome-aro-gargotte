@@ -1,6 +1,7 @@
 <?php
 
 use app\api\ApiAuthMiddleware;
+use app\api\DeprecationMiddleware;
 use app\api\v1\OrderControllerV1;
 use app\api\v2\OrderControllerV2;
 use app\middlewares\SecurityHeadersMiddleware;
@@ -14,7 +15,7 @@ $router->group('/api/v1', function (Router $router) {
     $router->post('/orders', [OrderControllerV1::class, 'creer']);
     $router->put('/orders/@id:[0-9]+', [OrderControllerV1::class, 'modifier']);
     $router->delete('/orders/@id:[0-9]+', [OrderControllerV1::class, 'supprimer']);
-}, [SecurityHeadersMiddleware::class, ApiAuthMiddleware::class]);
+}, [SecurityHeadersMiddleware::class, DeprecationMiddleware::class, ApiAuthMiddleware::class]);
 
 
 $router->group('/api/v2', function (Router $router) {
